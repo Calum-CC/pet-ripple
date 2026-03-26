@@ -1,0 +1,1104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ripple Generator</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #0a0a0a;
+    color: #e0e0e0;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  #canvas-wrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    background: repeating-conic-gradient(#1a1a1a 0% 25%, #141414 0% 50%) 0 0 / 20px 20px;
+  }
+
+  canvas {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+  }
+
+  #drop-overlay {
+    position: absolute;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,0,0.7);
+    border: 3px dashed #5588ff;
+    z-index: 10;
+    font-size: 1.4rem;
+    color: #5588ff;
+    pointer-events: none;
+  }
+
+  #panel {
+    width: 320px;
+    background: #111;
+    border-left: 1px solid #222;
+    padding: 20px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  #panel h1 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    color: #fff;
+    margin-bottom: 4px;
+  }
+
+  .section-title {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: #666;
+    margin-bottom: 4px;
+    margin-top: 8px;
+  }
+
+  .control {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .control label {
+    font-size: 0.78rem;
+    color: #999;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .control label span {
+    color: #ccc;
+    font-variant-numeric: tabular-nums;
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    background: #333;
+    border-radius: 2px;
+    outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    background: #5588ff;
+    border-radius: 50%;
+    cursor: pointer;
+  }
+
+  input[type="color"] {
+    -webkit-appearance: none;
+    border: 1px solid #333;
+    background: transparent;
+    width: 36px;
+    height: 26px;
+    border-radius: 4px;
+    cursor: pointer;
+    padding: 0;
+  }
+  input[type="color"]::-webkit-color-swatch-wrapper { padding: 2px; }
+  input[type="color"]::-webkit-color-swatch { border: none; border-radius: 2px; }
+
+  .color-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .color-row label {
+    font-size: 0.78rem;
+    color: #999;
+    flex: 1;
+  }
+
+  select {
+    background: #1a1a1a;
+    color: #ccc;
+    border: 1px solid #333;
+    padding: 6px 8px;
+    border-radius: 4px;
+    font-size: 0.82rem;
+    width: 100%;
+    cursor: pointer;
+  }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.82rem;
+    color: #999;
+  }
+
+  .toggle {
+    position: relative;
+    width: 40px;
+    height: 22px;
+  }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .toggle .slider {
+    position: absolute;
+    inset: 0;
+    background: #333;
+    border-radius: 11px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .toggle .slider::before {
+    content: '';
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    left: 3px;
+    bottom: 3px;
+    background: #888;
+    border-radius: 50%;
+    transition: transform 0.2s, background 0.2s;
+  }
+  .toggle input:checked + .slider { background: #335599; }
+  .toggle input:checked + .slider::before { transform: translateX(18px); background: #5588ff; }
+
+  .btn {
+    padding: 10px 16px;
+    border: none;
+    border-radius: 6px;
+    font-size: 0.82rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s;
+    text-align: center;
+  }
+
+  .btn-primary {
+    background: #5588ff;
+    color: #fff;
+  }
+  .btn-primary:hover { background: #4477ee; }
+
+  .btn-secondary {
+    background: #222;
+    color: #ccc;
+    border: 1px solid #333;
+  }
+  .btn-secondary:hover { background: #2a2a2a; }
+
+  .btn-row {
+    display: flex;
+    gap: 8px;
+  }
+  .btn-row .btn { flex: 1; }
+
+  #upload-area {
+    border: 1px dashed #333;
+    border-radius: 8px;
+    padding: 16px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s;
+    font-size: 0.82rem;
+    color: #666;
+  }
+  #upload-area:hover { border-color: #5588ff; color: #999; }
+
+  .spacer { flex: 1; }
+
+  .size-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .size-row input[type="number"] {
+    background: #1a1a1a;
+    border: 1px solid #333;
+    color: #ccc;
+    padding: 6px 8px;
+    border-radius: 4px;
+    width: 80px;
+    font-size: 0.82rem;
+  }
+  .size-row span {
+    color: #666;
+    font-size: 0.82rem;
+  }
+</style>
+</head>
+<body>
+
+<div id="canvas-wrap">
+  <canvas id="gl"></canvas>
+  <div id="drop-overlay">Drop image here</div>
+</div>
+
+<div id="panel">
+  <h1>Ripple Generator</h1>
+
+  <div id="upload-area">
+    Click or drag &amp; drop a PNG
+    <input type="file" id="file-input" accept="image/*" hidden>
+  </div>
+
+  <div class="section-title">Canvas</div>
+  <div class="size-row">
+    <input type="number" id="canvas-w" value="1200" min="100" max="4096">
+    <span>&times;</span>
+    <input type="number" id="canvas-h" value="1200" min="100" max="4096">
+  </div>
+
+  <div class="section-title">Image</div>
+  <div class="control">
+    <label>Scale <span id="v-img-scale">0.50</span></label>
+    <input type="range" id="img-scale" min="0.05" max="5" step="0.01" value="0.5">
+  </div>
+
+  <div class="section-title">Ripple</div>
+
+  <div class="control">
+    <label>Count <span id="v-ripple-count">6</span></label>
+    <input type="range" id="ripple-count" min="1" max="40" step="1" value="6">
+  </div>
+
+  <div class="control">
+    <label>Spacing <span id="v-ripple-spacing">0</span>px</label>
+    <input type="range" id="ripple-spacing" min="0" max="200" step="1" value="0">
+  </div>
+
+  <div class="control">
+    <label>Thickness <span id="v-ripple-thickness">2</span>px</label>
+    <input type="range" id="ripple-thickness" min="1" max="30" step="1" value="2">
+  </div>
+
+  <div class="control">
+    <label>Opacity <span id="v-ripple-opacity">0.60</span></label>
+    <input type="range" id="ripple-opacity" min="0" max="1" step="0.05" value="0.6">
+  </div>
+
+  <div class="control">
+    <label>Fade out <span id="v-ripple-fade">0.70</span></label>
+    <input type="range" id="ripple-fade" min="0" max="1" step="0.05" value="0.7">
+  </div>
+
+  <div class="control">
+    <label>Inner glow <span id="v-inner-glow">0</span>px</label>
+    <input type="range" id="inner-glow" min="0" max="60" step="1" value="0">
+  </div>
+
+  <div class="section-title">Animation</div>
+
+  <div class="toggle-row">
+    Animate
+    <label class="toggle">
+      <input type="checkbox" id="animate" checked>
+      <span class="slider"></span>
+    </label>
+  </div>
+
+  <div class="control">
+    <label>Speed <span id="v-anim-speed">1.0</span></label>
+    <input type="range" id="anim-speed" min="0.1" max="5" step="0.1" value="1">
+  </div>
+
+  <div class="control">
+    <label>Direction</label>
+    <select id="anim-direction">
+      <option value="1">Outward</option>
+      <option value="-1">Inward</option>
+    </select>
+  </div>
+
+  <div class="section-title">Cursor</div>
+
+  <div class="toggle-row">
+    Cursor repel
+    <label class="toggle">
+      <input type="checkbox" id="cursor-interact" checked>
+      <span class="slider"></span>
+    </label>
+  </div>
+
+  <div class="control">
+    <label>Cursor strength <span id="v-cursor-strength">80</span></label>
+    <input type="range" id="cursor-strength" min="0" max="300" step="5" value="80">
+  </div>
+
+  <div class="section-title">Colors</div>
+
+  <div class="color-row">
+    <label>Ripple</label>
+    <input type="color" id="color-ripple" value="#5588ff">
+  </div>
+
+  <div class="color-row">
+    <label>Background 1</label>
+    <input type="color" id="color-bg" value="#0a0a0a">
+  </div>
+
+  <div class="color-row">
+    <label>Background 2</label>
+    <input type="color" id="color-bg2" value="#1a1a3a">
+  </div>
+
+  <div class="control">
+    <label>BG Gradient</label>
+    <select id="bg-gradient">
+      <option value="0">None (solid)</option>
+      <option value="1">Top to Bottom</option>
+      <option value="2">Bottom to Top</option>
+      <option value="3">Left to Right</option>
+      <option value="4">Right to Left</option>
+      <option value="5">Radial (center out)</option>
+      <option value="6">Diagonal (TL to BR)</option>
+      <option value="7">Diagonal (BL to TR)</option>
+    </select>
+  </div>
+
+  <div class="toggle-row">
+    Transparent BG
+    <label class="toggle">
+      <input type="checkbox" id="transparent-bg">
+      <span class="slider"></span>
+    </label>
+  </div>
+
+  <div class="spacer"></div>
+
+  <div class="section-title">Export</div>
+  <div class="btn-row">
+    <button class="btn btn-primary" id="export-png">PNG</button>
+    <button class="btn btn-secondary" id="export-webm">WebM</button>
+  </div>
+  <div class="btn-row">
+    <button class="btn btn-secondary" id="export-gif">GIF (frames)</button>
+  </div>
+</div>
+
+<script>
+// ─── State ──────────────────────────────────────────────────────────────
+const S = {
+  canvasW: 1200, canvasH: 1200,
+  imgScale: 0.5,
+  rippleCount: 6, rippleSpacing: 0, rippleThickness: 2,
+  rippleOpacity: 0.6, rippleFade: 0.7,
+  innerGlow: 0,
+  animate: true, animSpeed: 1, animDir: 1,
+  cursorInteract: true, cursorStrength: 80,
+  colorRipple: [0.333, 0.533, 1.0],
+  colorBg: [0.039, 0.039, 0.039],
+  colorBg2: [0.102, 0.102, 0.227],
+  bgGradient: 0,
+  transparentBg: false,
+  mouseX: 0.5, mouseY: 0.5, mouseInCanvas: false,
+};
+
+let dfDirty = true;
+
+// ─── GL setup ───────────────────────────────────────────────────────────
+const canvas = document.getElementById('gl');
+const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: true });
+if (!gl) alert('WebGL2 not supported');
+
+const floatExt = gl.getExtension('EXT_color_buffer_float');
+if (!floatExt) console.warn('EXT_color_buffer_float not available');
+gl.getExtension('OES_texture_float_linear');
+
+function resizeCanvas() {
+  canvas.width = S.canvasW;
+  canvas.height = S.canvasH;
+  rebuildFBOs();
+  dfDirty = true;
+}
+
+// ─── Shared vertex shader ───────────────────────────────────────────────
+const QUAD_VS = `#version 300 es
+in vec2 a_pos;
+out vec2 v_uv;
+void main() {
+  v_uv = a_pos * 0.5 + 0.5;
+  gl_Position = vec4(a_pos, 0, 1);
+}`;
+
+// ─── Alpha mask shader ─────────────────────────────────────────────────
+const ALPHA_FS = `#version 300 es
+precision highp float;
+in vec2 v_uv;
+out vec4 fragColor;
+
+uniform sampler2D u_img;
+uniform vec2 u_res;
+uniform vec2 u_imgSize;
+uniform float u_imgScale;
+
+void main() {
+  vec2 pixel = v_uv * u_res;
+  vec2 center = u_res * 0.5;
+  vec2 imgDim = u_imgSize * u_imgScale;
+  vec2 imgUV = (pixel - center + imgDim * 0.5) / imgDim;
+
+  float alpha = 0.0;
+  if (imgUV.x >= 0.0 && imgUV.x <= 1.0 && imgUV.y >= 0.0 && imgUV.y <= 1.0) {
+    alpha = texture(u_img, vec2(imgUV.x, 1.0 - imgUV.y)).a;
+  }
+
+  fragColor = vec4(alpha, 0.0, 0.0, 1.0);
+}`;
+
+// ─── JFA seed shader ────────────────────────────────────────────────────
+const SEED_FS = `#version 300 es
+precision highp float;
+in vec2 v_uv;
+out vec4 fragColor;
+
+uniform sampler2D u_alpha;
+uniform vec2 u_res;
+
+void main() {
+  ivec2 coord = ivec2(v_uv * u_res);
+  float a = texelFetch(u_alpha, coord, 0).r;
+  bool opaque = a > 0.3;
+
+  bool isEdge = false;
+  if (opaque) {
+    for (int dy = -1; dy <= 1; dy++) {
+      for (int dx = -1; dx <= 1; dx++) {
+        if (dx == 0 && dy == 0) continue;
+        ivec2 nc = coord + ivec2(dx, dy);
+        if (nc.x < 0 || nc.y < 0 || nc.x >= int(u_res.x) || nc.y >= int(u_res.y)) {
+          isEdge = true; break;
+        }
+        float na = texelFetch(u_alpha, nc, 0).r;
+        if (na <= 0.3) { isEdge = true; break; }
+      }
+      if (isEdge) break;
+    }
+  }
+
+  if (isEdge) {
+    fragColor = vec4(vec2(coord) + 0.5, 0.0, 1.0);
+  } else {
+    fragColor = vec4(-1.0, -1.0, 0.0, 1.0);
+  }
+}`;
+
+// ─── JFA step shader ────────────────────────────────────────────────────
+const JFA_FS = `#version 300 es
+precision highp float;
+in vec2 v_uv;
+out vec4 fragColor;
+
+uniform sampler2D u_jfa;
+uniform vec2 u_res;
+uniform float u_step;
+
+void main() {
+  vec2 pixel = v_uv * u_res;
+  ivec2 coord = ivec2(pixel);
+
+  float bestDist = 1e10;
+  vec2 bestSeed = vec2(-1.0);
+
+  for (int dy = -1; dy <= 1; dy++) {
+    for (int dx = -1; dx <= 1; dx++) {
+      ivec2 nc = coord + ivec2(dx, dy) * int(u_step);
+      if (nc.x < 0 || nc.y < 0 || nc.x >= int(u_res.x) || nc.y >= int(u_res.y)) continue;
+
+      vec2 seed = texelFetch(u_jfa, nc, 0).rg;
+      if (seed.x < 0.0) continue;
+
+      float d = distance(pixel, seed);
+      if (d < bestDist) {
+        bestDist = d;
+        bestSeed = seed;
+      }
+    }
+  }
+
+  fragColor = vec4(bestSeed, 0.0, 1.0);
+}`;
+
+// ─── Main ripple shader ─────────────────────────────────────────────────
+const MAIN_FS = `#version 300 es
+precision highp float;
+in vec2 v_uv;
+out vec4 fragColor;
+
+uniform sampler2D u_img;
+uniform sampler2D u_df;
+uniform sampler2D u_alpha;
+uniform vec2 u_res;
+uniform vec2 u_imgSize;
+uniform float u_imgScale;
+uniform float u_time;
+
+uniform int u_rippleCount;
+uniform float u_rippleSpacing;
+uniform float u_rippleThickness;
+uniform float u_rippleOpacity;
+uniform float u_rippleFade;
+uniform float u_innerGlow;
+
+uniform bool u_animate;
+uniform float u_animSpeed;
+uniform float u_animDir;
+
+uniform bool u_cursorInteract;
+uniform float u_cursorStrength;
+uniform vec2 u_mouse;
+uniform bool u_mouseIn;
+
+uniform vec3 u_colorRipple;
+uniform vec3 u_colorBg;
+uniform vec3 u_colorBg2;
+uniform int u_bgGradient;
+uniform bool u_transparentBg;
+
+void main() {
+  vec2 pixel = v_uv * u_res;
+  ivec2 coord = ivec2(pixel);
+
+  // Distance from image edge via JFA
+  vec2 nearestSeed = texelFetch(u_df, clamp(coord, ivec2(0), ivec2(u_res) - 1), 0).rg;
+  float dist;
+  if (nearestSeed.x < 0.0) {
+    dist = 9999.0;
+  } else {
+    dist = distance(vec2(coord) + 0.5, nearestSeed);
+  }
+
+  float alphaMask = texelFetch(u_alpha, clamp(coord, ivec2(0), ivec2(u_res) - 1), 0).r;
+  bool insideImage = alphaMask > 0.3;
+
+  if (insideImage) dist = 0.0;
+
+  // Cursor displacement
+  if (u_cursorInteract && u_mouseIn && !insideImage) {
+    vec2 mousePixel = u_mouse * u_res;
+    vec2 toMouse = pixel - mousePixel;
+    float mouseDist = length(toMouse);
+    float influence = exp(-mouseDist * mouseDist / (u_cursorStrength * u_cursorStrength * 100.0));
+    dist += influence * u_cursorStrength * 0.5;
+  }
+
+  // Ripple rings — contiguous, no gaps when spacing=0
+  // Ring i center = thickness/2 + i * (thickness + spacing) pixels from edge
+  float rippleAlpha = 0.0;
+  float glowAlpha = 0.0;
+  float halfW = u_rippleThickness * 0.5;
+  float stride = u_rippleThickness + u_rippleSpacing;
+  float totalSpan = stride * float(u_rippleCount);
+
+  if (!insideImage && dist > 0.0) {
+    float animOffset = u_animate ? u_time * u_animSpeed * 40.0 * u_animDir : 0.0;
+
+    for (int i = 0; i < 40; i++) {
+      if (i >= u_rippleCount) break;
+
+      float ringCenter = halfW + float(i) * stride;
+
+      if (u_animate) {
+        ringCenter = mod(ringCenter + animOffset, totalSpan);
+      }
+
+      float diff = abs(dist - ringCenter);
+
+      // Hard pixel-width stroke with 1px AA
+      float ring = 1.0 - smoothstep(halfW - 0.5, halfW + 0.5, diff);
+
+      // Fade based on distance
+      float fadeFactor;
+      if (u_animate) {
+        fadeFactor = 1.0 - u_rippleFade * (ringCenter / totalSpan);
+      } else {
+        fadeFactor = 1.0 - u_rippleFade * (float(i) / float(max(u_rippleCount - 1, 1)));
+      }
+      fadeFactor = max(fadeFactor, 0.0);
+
+      rippleAlpha += ring * fadeFactor;
+
+      // Inner glow — extends inward from the inner edge of each ring
+      if (u_innerGlow > 0.0) {
+        float innerEdge = ringCenter - halfW;
+        float glowDist = innerEdge - dist; // positive when pixel is closer to image than inner edge
+        if (glowDist > 0.0 && glowDist < u_innerGlow) {
+          float g = (1.0 - glowDist / u_innerGlow);
+          glowAlpha += g * g * fadeFactor; // quadratic falloff for soft glow
+        }
+      }
+    }
+  }
+
+  rippleAlpha = clamp(rippleAlpha * u_rippleOpacity, 0.0, 1.0);
+  glowAlpha = clamp(glowAlpha * u_rippleOpacity * 0.6, 0.0, 1.0);
+  float combinedRipple = clamp(rippleAlpha + glowAlpha, 0.0, 1.0);
+
+  // Sample original image
+  vec2 center = u_res * 0.5;
+  vec2 imgDim = u_imgSize * u_imgScale;
+  vec2 imgUV = (pixel - center + imgDim * 0.5) / imgDim;
+
+  vec4 imgColor = vec4(0.0);
+  if (imgUV.x >= 0.0 && imgUV.x <= 1.0 && imgUV.y >= 0.0 && imgUV.y <= 1.0) {
+    imgColor = texture(u_img, vec2(imgUV.x, 1.0 - imgUV.y));
+  }
+
+  // Background gradient
+  vec3 bg;
+  float bgA;
+  if (u_transparentBg) {
+    bg = vec3(0.0);
+    bgA = 0.0;
+  } else {
+    float t = 0.0;
+    if (u_bgGradient == 0) { t = 0.0; } // solid — just use color 1
+    else if (u_bgGradient == 1) { t = 1.0 - v_uv.y; } // top to bottom
+    else if (u_bgGradient == 2) { t = v_uv.y; } // bottom to top
+    else if (u_bgGradient == 3) { t = v_uv.x; } // left to right
+    else if (u_bgGradient == 4) { t = 1.0 - v_uv.x; } // right to left
+    else if (u_bgGradient == 5) { t = length(v_uv - 0.5) * 2.0; } // radial
+    else if (u_bgGradient == 6) { t = (v_uv.x + (1.0 - v_uv.y)) * 0.5; } // diag TL→BR
+    else if (u_bgGradient == 7) { t = (v_uv.x + v_uv.y) * 0.5; } // diag BL→TR
+
+    t = clamp(t, 0.0, 1.0);
+    bg = mix(u_colorBg, u_colorBg2, u_bgGradient == 0 ? 0.0 : t);
+    bgA = 1.0;
+  }
+
+  // Composite: background → ripples (stroke + glow) → image
+  // Glow uses ripple color at lower intensity
+  vec3 glowColor = u_colorRipple * glowAlpha;
+  vec3 strokeColor = u_colorRipple * rippleAlpha;
+
+  vec3 col = bg * bgA * (1.0 - combinedRipple) + (strokeColor + glowColor * (1.0 - rippleAlpha));
+  float a = bgA * (1.0 - combinedRipple) + combinedRipple;
+
+  // Blend image on top
+  col = col * (1.0 - imgColor.a) + imgColor.rgb * imgColor.a;
+  a = a * (1.0 - imgColor.a) + imgColor.a;
+
+  fragColor = vec4(col, a);
+}`;
+
+// ─── Shader compilation helpers ─────────────────────────────────────────
+function compileShader(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+    console.error('Shader error:', gl.getShaderInfoLog(s));
+    return null;
+  }
+  return s;
+}
+
+function createProgram(vsSrc, fsSrc) {
+  const p = gl.createProgram();
+  gl.attachShader(p, compileShader(gl.VERTEX_SHADER, vsSrc));
+  gl.attachShader(p, compileShader(gl.FRAGMENT_SHADER, fsSrc));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+    console.error('Link error:', gl.getProgramInfoLog(p));
+  }
+  return p;
+}
+
+function getUniforms(prog, names) {
+  const u = {};
+  names.forEach(n => u[n] = gl.getUniformLocation(prog, n));
+  return u;
+}
+
+// ─── Build shader programs ──────────────────────────────────────────────
+const alphaProg = createProgram(QUAD_VS, ALPHA_FS);
+const alphaU = getUniforms(alphaProg, ['u_img', 'u_res', 'u_imgSize', 'u_imgScale']);
+
+const seedProg = createProgram(QUAD_VS, SEED_FS);
+const seedU = getUniforms(seedProg, ['u_alpha', 'u_res']);
+
+const jfaProg = createProgram(QUAD_VS, JFA_FS);
+const jfaU = getUniforms(jfaProg, ['u_jfa', 'u_res', 'u_step']);
+
+const mainProg = createProgram(QUAD_VS, MAIN_FS);
+const mainU = getUniforms(mainProg, [
+  'u_img', 'u_df', 'u_alpha', 'u_res', 'u_imgSize', 'u_imgScale', 'u_time',
+  'u_rippleCount', 'u_rippleSpacing', 'u_rippleThickness',
+  'u_rippleOpacity', 'u_rippleFade', 'u_innerGlow',
+  'u_animate', 'u_animSpeed', 'u_animDir',
+  'u_cursorInteract', 'u_cursorStrength', 'u_mouse', 'u_mouseIn',
+  'u_colorRipple', 'u_colorBg', 'u_colorBg2', 'u_bgGradient', 'u_transparentBg'
+]);
+
+// ─── Fullscreen quad VAO ────────────────────────────────────────────────
+const quadVAO = gl.createVertexArray();
+gl.bindVertexArray(quadVAO);
+const quadBuf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+[alphaProg, seedProg, jfaProg, mainProg].forEach(p => {
+  const loc = gl.getAttribLocation(p, 'a_pos');
+  if (loc >= 0) {
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  }
+});
+gl.bindVertexArray(null);
+
+// ─── Image texture ──────────────────────────────────────────────────────
+let imgW = 1, imgH = 1;
+let imageLoaded = false;
+const imgTex = gl.createTexture();
+gl.bindTexture(gl.TEXTURE_2D, imgTex);
+gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0,0,0,0]));
+
+function loadImage(src) {
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => {
+    imgW = img.naturalWidth;
+    imgH = img.naturalHeight;
+    gl.bindTexture(gl.TEXTURE_2D, imgTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    imageLoaded = true;
+    dfDirty = true;
+  };
+  img.src = src;
+}
+
+function loadFile(file) {
+  const reader = new FileReader();
+  reader.onload = e => loadImage(e.target.result);
+  reader.readAsDataURL(file);
+}
+
+// ─── Framebuffers ───────────────────────────────────────────────────────
+let alphaMaskTex, alphaMaskFBO;
+let jfaTexA, jfaTexB, jfaFBO_A, jfaFBO_B;
+let fboW = 0, fboH = 0;
+
+function createFBOTexture(w, h, internalFormat, format, type) {
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, internalFormat, w, h, 0, format, type, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return tex;
+}
+
+function createFBO(tex) {
+  const fbo = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  return fbo;
+}
+
+function rebuildFBOs() {
+  const w = S.canvasW;
+  const h = S.canvasH;
+  if (w === fboW && h === fboH) return;
+  fboW = w;
+  fboH = h;
+
+  [alphaMaskTex, jfaTexA, jfaTexB].forEach(t => { if (t) gl.deleteTexture(t); });
+  [alphaMaskFBO, jfaFBO_A, jfaFBO_B].forEach(f => { if (f) gl.deleteFramebuffer(f); });
+
+  alphaMaskTex = createFBOTexture(w, h, gl.R8, gl.RED, gl.UNSIGNED_BYTE);
+  alphaMaskFBO = createFBO(alphaMaskTex);
+
+  jfaTexA = createFBOTexture(w, h, gl.RGBA32F, gl.RGBA, gl.FLOAT);
+  jfaFBO_A = createFBO(jfaTexA);
+
+  jfaTexB = createFBOTexture(w, h, gl.RGBA32F, gl.RGBA, gl.FLOAT);
+  jfaFBO_B = createFBO(jfaTexB);
+}
+
+resizeCanvas();
+
+// ─── Distance field computation (JFA) ───────────────────────────────────
+function drawQuad() {
+  gl.bindVertexArray(quadVAO);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  gl.bindVertexArray(null);
+}
+
+function computeDistanceField() {
+  if (!imageLoaded) return;
+
+  const w = S.canvasW;
+  const h = S.canvasH;
+
+  gl.disable(gl.BLEND);
+
+  // Pass 1: Alpha mask
+  gl.bindFramebuffer(gl.FRAMEBUFFER, alphaMaskFBO);
+  gl.viewport(0, 0, w, h);
+  gl.useProgram(alphaProg);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, imgTex);
+  gl.uniform1i(alphaU.u_img, 0);
+  gl.uniform2f(alphaU.u_res, w, h);
+  gl.uniform2f(alphaU.u_imgSize, imgW, imgH);
+  gl.uniform1f(alphaU.u_imgScale, S.imgScale);
+  drawQuad();
+
+  // Pass 2: Seed JFA
+  gl.bindFramebuffer(gl.FRAMEBUFFER, jfaFBO_A);
+  gl.viewport(0, 0, w, h);
+  gl.useProgram(seedProg);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, alphaMaskTex);
+  gl.uniform1i(seedU.u_alpha, 0);
+  gl.uniform2f(seedU.u_res, w, h);
+  drawQuad();
+
+  // Pass 3-N: JFA iterations
+  const maxDim = Math.max(w, h);
+  let step = Math.pow(2, Math.ceil(Math.log2(maxDim)));
+  let readFBO = jfaFBO_A, readTex = jfaTexA;
+  let writeFBO = jfaFBO_B, writeTex = jfaTexB;
+
+  gl.useProgram(jfaProg);
+  gl.uniform2f(jfaU.u_res, w, h);
+
+  while (step >= 1) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, writeFBO);
+    gl.viewport(0, 0, w, h);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, readTex);
+    gl.uniform1i(jfaU.u_jfa, 0);
+    gl.uniform1f(jfaU.u_step, step);
+    drawQuad();
+
+    [readFBO, writeFBO] = [writeFBO, readFBO];
+    [readTex, writeTex] = [writeTex, readTex];
+
+    step = Math.floor(step / 2);
+  }
+
+  dfResultTex = readTex;
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.enable(gl.BLEND);
+
+  dfDirty = false;
+}
+
+let dfResultTex = null;
+
+// ─── Render loop ────────────────────────────────────────────────────────
+let startTime = performance.now();
+
+function render() {
+  if (dfDirty) computeDistanceField();
+
+  const t = (performance.now() - startTime) / 1000;
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+  gl.useProgram(mainProg);
+
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, imgTex);
+  gl.uniform1i(mainU.u_img, 0);
+
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, dfResultTex || jfaTexA);
+  gl.uniform1i(mainU.u_df, 1);
+
+  gl.activeTexture(gl.TEXTURE2);
+  gl.bindTexture(gl.TEXTURE_2D, alphaMaskTex || imgTex);
+  gl.uniform1i(mainU.u_alpha, 2);
+
+  gl.uniform2f(mainU.u_res, S.canvasW, S.canvasH);
+  gl.uniform2f(mainU.u_imgSize, imgW, imgH);
+  gl.uniform1f(mainU.u_imgScale, S.imgScale);
+  gl.uniform1f(mainU.u_time, t);
+
+  gl.uniform1i(mainU.u_rippleCount, S.rippleCount);
+  gl.uniform1f(mainU.u_rippleSpacing, S.rippleSpacing);
+  gl.uniform1f(mainU.u_rippleThickness, S.rippleThickness);
+  gl.uniform1f(mainU.u_rippleOpacity, S.rippleOpacity);
+  gl.uniform1f(mainU.u_rippleFade, S.rippleFade);
+  gl.uniform1f(mainU.u_innerGlow, S.innerGlow);
+
+  gl.uniform1i(mainU.u_animate, S.animate ? 1 : 0);
+  gl.uniform1f(mainU.u_animSpeed, S.animSpeed);
+  gl.uniform1f(mainU.u_animDir, S.animDir);
+
+  gl.uniform1i(mainU.u_cursorInteract, S.cursorInteract ? 1 : 0);
+  gl.uniform1f(mainU.u_cursorStrength, S.cursorStrength);
+  gl.uniform2f(mainU.u_mouse, S.mouseX, S.mouseY);
+  gl.uniform1i(mainU.u_mouseIn, S.mouseInCanvas ? 1 : 0);
+
+  gl.uniform3fv(mainU.u_colorRipple, S.colorRipple);
+  gl.uniform3fv(mainU.u_colorBg, S.colorBg);
+  gl.uniform3fv(mainU.u_colorBg2, S.colorBg2);
+  gl.uniform1i(mainU.u_bgGradient, S.bgGradient);
+  gl.uniform1i(mainU.u_transparentBg, S.transparentBg ? 1 : 0);
+
+  drawQuad();
+  requestAnimationFrame(render);
+}
+render();
+
+// ─── Controls wiring ────────────────────────────────────────────────────
+function wire(id, key, parse, fmt, markDirty) {
+  const el = document.getElementById(id);
+  const vEl = document.getElementById('v-' + id);
+  el.addEventListener('input', () => {
+    S[key] = parse(el.value);
+    if (vEl) vEl.textContent = fmt ? fmt(S[key]) : S[key];
+    if (markDirty) dfDirty = true;
+  });
+}
+
+wire('img-scale', 'imgScale', parseFloat, v => v.toFixed(2), true);
+wire('ripple-count', 'rippleCount', parseInt);
+wire('ripple-spacing', 'rippleSpacing', parseInt);
+wire('ripple-thickness', 'rippleThickness', parseInt);
+wire('ripple-opacity', 'rippleOpacity', parseFloat, v => v.toFixed(2));
+wire('ripple-fade', 'rippleFade', parseFloat, v => v.toFixed(2));
+wire('inner-glow', 'innerGlow', parseInt);
+wire('anim-speed', 'animSpeed', parseFloat, v => v.toFixed(1));
+
+document.getElementById('animate').addEventListener('change', e => S.animate = e.target.checked);
+document.getElementById('anim-direction').addEventListener('change', e => S.animDir = parseFloat(e.target.value));
+document.getElementById('cursor-interact').addEventListener('change', e => S.cursorInteract = e.target.checked);
+wire('cursor-strength', 'cursorStrength', parseInt);
+document.getElementById('transparent-bg').addEventListener('change', e => S.transparentBg = e.target.checked);
+document.getElementById('bg-gradient').addEventListener('change', e => S.bgGradient = parseInt(e.target.value));
+
+function hexToRGB(hex) {
+  return [parseInt(hex.slice(1,3),16)/255, parseInt(hex.slice(3,5),16)/255, parseInt(hex.slice(5,7),16)/255];
+}
+
+document.getElementById('color-ripple').addEventListener('input', e => S.colorRipple = hexToRGB(e.target.value));
+document.getElementById('color-bg').addEventListener('input', e => S.colorBg = hexToRGB(e.target.value));
+document.getElementById('color-bg2').addEventListener('input', e => S.colorBg2 = hexToRGB(e.target.value));
+
+document.getElementById('canvas-w').addEventListener('change', e => { S.canvasW = parseInt(e.target.value) || 1200; resizeCanvas(); });
+document.getElementById('canvas-h').addEventListener('change', e => { S.canvasH = parseInt(e.target.value) || 1200; resizeCanvas(); });
+
+// ─── Mouse tracking ─────────────────────────────────────────────────────
+canvas.addEventListener('mousemove', e => {
+  const rect = canvas.getBoundingClientRect();
+  S.mouseX = (e.clientX - rect.left) / rect.width;
+  S.mouseY = 1.0 - (e.clientY - rect.top) / rect.height;
+  S.mouseInCanvas = true;
+});
+canvas.addEventListener('mouseleave', () => { S.mouseInCanvas = false; });
+
+// ─── File upload / drag-drop ─────────────────────────────────────────────
+const uploadArea = document.getElementById('upload-area');
+const fileInput = document.getElementById('file-input');
+
+uploadArea.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', e => { if (e.target.files[0]) loadFile(e.target.files[0]); });
+
+const dropOverlay = document.getElementById('drop-overlay');
+let dragCounter = 0;
+
+document.addEventListener('dragenter', e => { e.preventDefault(); dragCounter++; dropOverlay.style.display = 'flex'; });
+document.addEventListener('dragleave', e => { e.preventDefault(); dragCounter--; if (dragCounter <= 0) { dropOverlay.style.display = 'none'; dragCounter = 0; } });
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => {
+  e.preventDefault();
+  dragCounter = 0;
+  dropOverlay.style.display = 'none';
+  const file = e.dataTransfer.files[0];
+  if (file && file.type.startsWith('image/')) loadFile(file);
+});
+
+// ─── Export ──────────────────────────────────────────────────────────────
+document.getElementById('export-png').addEventListener('click', () => {
+  requestAnimationFrame(() => {
+    canvas.toBlob(blob => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'ripple-export.png';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }, 'image/png');
+  });
+});
+
+document.getElementById('export-webm').addEventListener('click', () => {
+  const stream = canvas.captureStream(60);
+  const recorder = new MediaRecorder(stream, { mimeType: 'video/webm; codecs=vp9' });
+  const chunks = [];
+  recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+  recorder.onstop = () => {
+    const blob = new Blob(chunks, { type: 'video/webm' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'ripple-export.webm';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  recorder.start();
+  setTimeout(() => recorder.stop(), 5000);
+  alert('Recording 5 seconds of WebM...');
+});
+
+document.getElementById('export-gif').addEventListener('click', () => {
+  const frames = 30;
+  const interval = 1000 / 30;
+  let frame = 0;
+  const origAnimate = S.animate;
+  const origTime = startTime;
+
+  alert(`Exporting ${frames} frames as PNGs.`);
+
+  function captureFrame() {
+    if (frame >= frames) { S.animate = origAnimate; startTime = origTime; return; }
+    startTime = performance.now() - (frame * interval);
+    S.animate = true;
+    requestAnimationFrame(() => {
+      canvas.toBlob(blob => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `ripple-frame-${String(frame).padStart(3, '0')}.png`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+        frame++;
+        setTimeout(captureFrame, 50);
+      }, 'image/png');
+    });
+  }
+  captureFrame();
+});
+</script>
+</body>
+</html>
